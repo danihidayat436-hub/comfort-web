@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sonic Safe Zone for Sakila</title>
+<style>
+:root {
+    --sky-top: #0d2c7d;
+    --sky-mid: #1a86d9;
+    --sun: #ffd569;
+    --grass: #2bb75a;
+    --grass-dark: #0f6f33;
+    --panel: rgba(8, 26, 78, 0.88);
+    --line: rgba(255, 255, 255, 0.18);
+    --text: #fff6df;
+    --text-soft: rgba(255, 246, 223, 0.8);
+    --gold: #ffd44c;
+    --ink: #132447;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Trebuchet MS", "Verdana", sans-serif;
+    color: var(--text);
+    background:
+        radial-gradient(circle at 50% 14%, rgba(255, 245, 180, 0.85), rgba(255, 245, 180, 0.15) 18%, transparent 28%),
+        linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, #efb458 100%);
+    overflow-x: hidden;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+.stars,
+.rings,
+.ground {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+}
+
+.star {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+    animation: twinkle 3s infinite ease-in-out;
+}
+
+.ring {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 5px solid rgba(255, 212, 76, 0.88);
+    box-shadow: 0 0 0 2px rgba(255, 246, 200, 0.2);
+    animation: floatRing 10s infinite ease-in-out;
+}
+
+.ground {
+    top: auto;
+    height: 30vh;
+    background:
+        linear-gradient(180deg, transparent 0 18%, var(--grass) 18% 46%, var(--grass-dark) 46% 100%);
+    clip-path: polygon(0 42%, 10% 30%, 19% 38%, 30% 24%, 40% 36%, 50% 22%, 60% 35%, 70% 28%, 80% 39%, 90% 26%, 100% 36%, 100% 100%, 0 100%);
+}
+
+.ground::before {
+    content: "";
+    position: absolute;
+    inset: 18% 0 0;
+    background:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 10px, transparent 10px 20px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 10px, transparent 10px 20px);
+}
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: linear-gradient(180deg, rgba(3, 9, 30, 0.72), rgba(4, 11, 34, 0.92));
+    transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+
+.overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.start-card,
+.shell,
+.soft-card,
+.truth {
+    border: 3px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 18px 42px rgba(7, 12, 32, 0.35);
+}
+
+.start-card {
+    width: min(720px, 100%);
+    padding: 32px 26px;
+    border-radius: 28px;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(8, 25, 76, 0.96), rgba(15, 48, 118, 0.92));
+}
+
+.badge,
+.chip {
+    display: inline-block;
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-family: "Courier New", monospace;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.badge {
+    color: var(--gold);
+}
+
+.start-card h1,
+.section-title,
+.panel-title {
+    font-family: "Courier New", monospace;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.start-card h1 {
+    margin: 18px 0 18px;
+    font-size: clamp(1.4rem, 3.2vw, 2.4rem);
+    line-height: 1.3;
+}
+
+.start-card p {
+    margin: 0 auto 24px;
+    max-width: 560px;
+    font-size: clamp(1.08rem, 2.1vw, 1.35rem);
+    line-height: 1.5;
+    color: var(--text-soft);
+}
+
+.button,
+.option {
+    border: none;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.button:hover,
+.option:hover {
+    transform: translateY(-2px);
+}
+
+.button {
+    padding: 14px 20px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ffe98a, #ffc334);
+    color: var(--ink);
+    font-family: "Courier New", monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+    box-shadow: 0 7px 0 #b4760d;
+}
+
+.shell {
+    position: relative;
+    z-index: 5;
+    width: min(1080px, calc(100% - 28px));
+    margin: 24px auto 42px;
+    padding: 22px;
+    border-radius: 30px;
+    background: linear-gradient(180deg, rgba(8, 24, 74, 0.92), rgba(6, 18, 55, 0.82));
+    backdrop-filter: blur(8px);
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: start;
+    padding-bottom: 18px;
+    border-bottom: 2px solid var(--line);
+}
+
+.header p {
+    margin: 10px 0 0;
+    max-width: 520px;
+    color: var(--text-soft);
+    font-size: 1.05rem;
+    line-height: 1.5;
+}
+
+.section-title {
+    margin: 14px 0 0;
+    font-size: clamp(1rem, 2vw, 1.2rem);
+    line-height: 1.5;
+}
+
+.hero {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 18px;
+    margin-top: 20px;
+}
+
+.soft-card,
+.companion,
+.truth {
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(13, 37, 101, 0.82), rgba(7, 20, 58, 0.76));
+}
+
+.soft-card {
+    padding: 22px;
+}
+
+.companion {
+    display: grid;
+    gap: 16px;
+}
+
+.message-title {
+    margin: 16px 0 14px;
+    font-size: clamp(1.25rem, 2.4vw, 1.85rem);
+    line-height: 1.3;
+}
+
+.bubble {
+    position: relative;
+    min-height: 210px;
+    padding: 22px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(255, 247, 229, 0.98), rgba(255, 233, 194, 0.94));
+    color: var(--ink);
+}
+
+.bubble::after {
+    content: "";
+    position: absolute;
+    right: 38px;
+    bottom: -16px;
+    width: 22px;
+    height: 22px;
+    background: rgba(255, 239, 208, 0.96);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.bubble p {
+    margin: 0;
+    font-size: clamp(1.12rem, 2vw, 1.38rem);
+    line-height: 1.55;
+}
+
+.note {
+    margin: 16px 0 0;
+    color: var(--text-soft);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.option {
+    padding: 14px 12px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(135, 224, 255, 0.96), rgba(72, 163, 255, 0.94));
+    color: var(--ink);
+    font-family: "Courier New", monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+    box-shadow: 0 7px 0 rgba(19, 70, 147, 0.85);
+}
+
+.option.active {
+    background: linear-gradient(180deg, #ffe88f, #ffc03f);
+    box-shadow: 0 7px 0 #a56708;
+}
+
+.sprite-box {
+    position: relative;
+    min-height: 360px;
+    border-radius: 24px;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 50% 26%, rgba(255, 255, 255, 0.92), rgba(247, 243, 234, 0.96) 42%, rgba(215, 234, 255, 0.22) 43%, transparent 62%),
+        linear-gradient(180deg, rgba(20, 57, 132, 0.9), rgba(9, 20, 56, 0.86));
+}
+
+.sprite-box::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0 4px, transparent 4px 10px);
+}
+
+.sprite {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: clamp(250px, 34vw, 370px);
+    max-width: 100%;
+    margin: 28px auto 0;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 18px 22px rgba(3, 8, 30, 0.45));
+    animation: floatSprite 3.5s ease-in-out infinite;
+}
+
+.sprite-label {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    z-index: 2;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(6, 17, 51, 0.88);
+    color: var(--gold);
+    font-family: "Courier New", monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+}
+
+.ring-a,
+.ring-b {
+    position: absolute;
+    z-index: 1;
+    border-radius: 50%;
+    border: 8px solid rgba(255, 212, 76, 0.88);
+    box-shadow: 0 0 0 2px rgba(255, 248, 206, 0.18);
+}
+
+.ring-a {
+    width: 62px;
+    height: 62px;
+    right: 24px;
+    top: 30px;
+}
+
+.ring-b {
+    width: 44px;
+    height: 44px;
+    left: 28px;
+    bottom: 84px;
+}
+
+.mini-panel {
+    padding: 18px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(255, 246, 220, 0.96), rgba(255, 231, 188, 0.92));
+    color: var(--ink);
+}
+
+.panel-title {
+    margin: 14px 0 10px;
+    font-size: 1rem;
+    line-height: 1.45;
+}
+
+.mini-panel p {
+    margin: 0 0 16px;
+    font-size: 1.04rem;
+    line-height: 1.5;
+}
+
+.mini-panel .button {
+    width: 100%;
+}
+
+.truths {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 18px;
+}
+
+.truth {
+    padding: 18px;
+}
+
+.truth h3 {
+    margin: 14px 0 10px;
+    font-family: "Courier New", monospace;
+    font-size: 0.98rem;
+    text-transform: uppercase;
+}
+
+.truth p {
+    margin: 0;
+    color: var(--text-soft);
+    line-height: 1.5;
+}
+
+.footer-note {
+    margin: 18px 4px 4px;
+    text-align: center;
+    color: rgba(255, 246, 223, 0.72);
+}
+
+@keyframes twinkle {
+    0%, 100% {
+        opacity: 0.18;
+        transform: scale(0.7);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.2);
+    }
+}
+
+@keyframes floatRing {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-12px);
+    }
+}
+
+@keyframes floatSprite {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+@media (max-width: 920px) {
+    .header {
+        display: grid;
+    }
+
+    .hero,
+    .truths {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 680px) {
+    .shell {
+        width: min(100% - 16px, 100%);
+        padding: 14px;
+        border-radius: 24px;
+    }
+
+    .options,
+    .truths {
+        grid-template-columns: 1fr;
+    }
+
+    .bubble {
+        min-height: 238px;
+    }
+}
+</style>
+</head>
+<body>
+<div class="stars" id="stars" aria-hidden="true"></div>
+<div class="rings" id="rings" aria-hidden="true"></div>
+<div class="ground" aria-hidden="true"></div>
+
+<div class="overlay" id="overlay">
+    <div class="start-card">
+        <div class="badge">Sonic Safe Zone</div>
+        <h1>Press Start, Sakila</h1>
+        <p>Ini tempat kecil buat nemenin kamu saat dunia terasa suram. Kamu nggak  sendirian dan nggak perlu beresin semuanya sekarang. Kita tenang dulu di sini.</p>
+        <button class="button" id="startButton" type="button">Press Start</button>
+    </div>
+</div>
+
+<main class="shell">
+    <section class="header">
+        <div>
+            <div class="chip">Comfort Run Right?</div>
+            <h2 class="section-title">Sonic lagi nemenin Sakila di sini</h2>
+            <p>Kalau malam ini pikiranmu bilang masa depan pasti gelap, kamu nggak perlu percaya mentah-mentah. Malam yang berat bukan ramalan seluruh hidupmu.</p>
+        </div>
+        <div class="chip">Checkpoint: Safe Here</div>
+    </section>
+
+    <section class="hero">
+        <article class="soft-card" aria-live="polite">
+            <div class="chip" id="statusChip">Future Feels Loud</div>
+            <h3 class="message-title" id="messageTitle">Sakila, kamu nggak harus memikul semua ketakutan itu sendirian, ada Sonic yang bisa nemenin kamu.</h3>
+            <div class="bubble">
+                <p id="speechText"></p>
+            </div>
+            <p class="note" id="softNote"></p>
+            <div class="options">
+                <button class="option active" data-key="future" type="button">takut masa depan</button>
+                <button class="option" data-key="spiral" type="button">kepala lagi rame</button>
+                <button class="option" data-key="tired" type="button">capek banget</button>
+                <button class="option" data-key="stay" type="button">temenin aku aja</button>
+            </div>
+        </article>
+
+        <aside class="companion">
+            <div class="sprite-box">
+                <div class="ring-a" aria-hidden="true"></div>
+                <div class="ring-b" aria-hidden="true"></div>
+                <img class="sprite" src="./comfort-companion.svg" alt="Sprite 8-bit pendamping yang menemani Sakila.">
+                <div class="sprite-label">8-Bit Comfort Mode</div>
+            </div>
+
+            <div class="mini-panel">
+                <div class="chip">Breathing Lap</div>
+                <h3 class="panel-title">Napas bareng Sonic</h3>
+                <p id="breathText">Tarik napas 4 hitungan. Tahan 4. Lepas 6. Kita lakuin pelan-pelan.</p>
+                <button class="button" id="breathButton" type="button">Mulai ritme napas</button>
+            </div>
+        </aside>
+    </section>
+
+    <section class="truths">
+        <article class="truth">
+            <div class="chip">Truth 01</div>
+            <h3>Kamu nggak lemah</h3>
+            <p>Takut bukan tanda kamu rusak. Itu cuma tanda kamu lagi butuh rasa aman.</p>
+        </article>
+        <article class="truth">
+            <div class="chip">Truth 02</div>
+            <h3>Istirahat bukan kalah</h3>
+            <p>Bahkan yang paling cepat pun berhenti sebentar. Bernapas juga termasuk progress.</p>
+        </article>
+        <article class="truth">
+            <div class="chip">Truth 03</div>
+            <h3>Malam bukan masa depan</h3>
+            <p>Satu malam yang berat tidak bisa memutuskan seluruh hidupmu bakal seperti apa.</p>
+        </article>
+    </section>
+
+    <p class="footer-note">Dibikin buat Sakila, supaya dia punya halaman kecil yang buat kamu nggak ngelewatin ini sendirian.</p>
+</main>
+
+<script>
+const messageBank = {
+    future: {
+        status: "Future Feels Loud",
+        title: "Sakila, kamu nggak harus memikul semua ketakutan itu sendirian.",
+        speech: "Kalau pikiranmu bilang dunia nanti cuma akan suram dan depressing, jangan langsung percaya. Itu rasa takut yang lagi coba buat bikin kamu nggak OP, bukan ramalan yang pasti benar. Malam bisa terasa gelap tanpa berarti hidupmu akan gelap selamanya.",
+        note: "Tugasmu sekarang cuma satu: jangan biarkan ketakutan kamu ini bicara seolah-olah dia tahu seluruh hidupmu."
+    },
+    spiral: {
+        status: "Thoughts Are Racing",
+        title: "Kalau kepala lagi rame, kita kecilkan targetnya jadi satu napas dulu.",
+        speech: "Kamu nggak perlu beresin semua pikiran yang datang. Biarkan yang ribut lewat satu-satu. Rasakan tempat dudukmu, tarik napas pelan, dan ingat kalau kamu ada di sini, bukan di semua kemungkinan buruk itu sekaligus.",
+        note: "Pelan itu bukan mundur. Pelan itu cara kamu balik ke dirimu sendiri."
+    },
+    tired: {
+        status: "Energy Low, Heart Safe",
+        title: "Capek banget juga tetap layak ditemani.",
+        speech: "Kalau kamu capek, itu wajar. Kamu bukan mesin. Bahkan yang secepat Sonic pun butuh berhenti sebentar. Kamu nggak harus kuat terus buat tetap layak disayang.",
+        note: "Capek bukan bukti kamu gagal. Kadang itu bukti kamu sudah berusaha sejauh ini."
+    },
+    stay: {
+        status: "Companion Mode",
+        title: "Kalau kamu belum sanggup ngomong banyak, aku tetap di sini.",
+        speech: "Kita nggak harus cari solusi sekarang. Aku bisa cuma nemenin. Kamu boleh diam, boleh baca ini pelan-pelan, boleh istirahat. Malam ini kamu nggak harus menenangkan diri sendirian.",
+        note: "Nggak apa-apa kalau yang kamu butuhkan cuma ditemani sampai perasaanmu sedikit lebih ringan."
+    }
+};
+
+const breathingSteps = [
+    "Tarik napas 4 hitungan. Bahumu boleh turun pelan.",
+    "Tahan 4 hitungan. Kamu aman di detik ini.",
+    "Lepas 6 hitungan. Biarkan tegangnya ikut keluar.",
+    "Ulang pelan-pelan. Nggak harus sempurna, cukup lembut."
+];
+
+const speechText = document.getElementById("speechText");
+const statusChip = document.getElementById("statusChip");
+const messageTitle = document.getElementById("messageTitle");
+const softNote = document.getElementById("softNote");
+const breathText = document.getElementById("breathText");
+const breathButton = document.getElementById("breathButton");
+const startButton = document.getElementById("startButton");
+const overlay = document.getElementById("overlay");
+const optionButtons = document.querySelectorAll(".option");
+
+let typingTimer;
+let breathTimer;
+let breathIndex = 0;
+
+function typeMessage(text) {
+    clearTimeout(typingTimer);
+    speechText.textContent = "";
+
+    let index = 0;
+    function typeNext() {
+        if (index < text.length) {
+            speechText.textContent += text.charAt(index);
+            index += 1;
+            typingTimer = setTimeout(typeNext, 18);
+        }
+    }
+
+    typeNext();
+}
+
+function setMessage(key) {
+    const selected = messageBank[key];
+    statusChip.textContent = selected.status;
+    messageTitle.textContent = selected.title;
+    softNote.textContent = selected.note;
+    typeMessage(selected.speech);
+
+    optionButtons.forEach((button) => {
+        button.classList.toggle("active", button.dataset.key === key);
+    });
+}
+
+function startBreathing() {
+    clearInterval(breathTimer);
+    breathIndex = 0;
+    breathText.textContent = breathingSteps[breathIndex];
+    breathButton.textContent = "Ritme napas berjalan";
+
+    breathTimer = setInterval(() => {
+        breathIndex = (breathIndex + 1) % breathingSteps.length;
+        breathText.textContent = breathingSteps[breathIndex];
+    }, 2200);
+}
+
+function buildBackground() {
+    const stars = document.getElementById("stars");
+    const rings = document.getElementById("rings");
+
+    for (let index = 0; index < 42; index += 1) {
+        const star = document.createElement("span");
+        star.className = "star";
+        star.style.top = `${Math.random() * 60}%`;
+        star.style.left = `${Math.random() * 100}%`;
+        star.style.animationDelay = `${Math.random() * 3}s`;
+        star.style.animationDuration = `${2.4 + Math.random() * 2.6}s`;
+        stars.appendChild(star);
+    }
+
+    for (let index = 0; index < 10; index += 1) {
+        const ring = document.createElement("span");
+        ring.className = "ring";
+        ring.style.top = `${6 + Math.random() * 50}%`;
+        ring.style.left = `${Math.random() * 100}%`;
+        ring.style.animationDelay = `${Math.random() * 4}s`;
+        ring.style.animationDuration = `${8 + Math.random() * 4}s`;
+        rings.appendChild(ring);
+    }
+}
+
+startButton.addEventListener("click", () => {
+    overlay.classList.add("hidden");
+    startBreathing();
+});
+
+breathButton.addEventListener("click", startBreathing);
+
+optionButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+        setMessage(button.dataset.key);
+    });
+});
+
+buildBackground();
+setMessage("future");
+</script>
+</body>
+</html>
